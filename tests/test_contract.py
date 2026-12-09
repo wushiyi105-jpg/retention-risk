@@ -6,10 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
 from lizhi.domain.engine import CaseValidationError, build_draft, canonical_digest
 from lizhi.iface.cli import app
 from lizhi.iface.web import app as web_app
-from typer.testing import CliRunner
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = ROOT / "examples" / "lizhi-case.json"
