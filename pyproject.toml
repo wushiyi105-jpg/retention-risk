@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "retention_risk"
-version = "0.1.0"
+version = "0.2.0"
 description = "离职预警：风险预警，非招聘"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Xiaomi" }]
+authors = [{ name = "小米 · 17612850106" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -39,4 +39,7 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["retention_risk"]
+known-first-party = ["retention_risk", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

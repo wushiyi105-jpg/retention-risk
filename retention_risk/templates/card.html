@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ row.review_id }} · 留任沟通复核计划</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: #f5f7fb; color: #172033; }
+    main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 64px; }
+    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
+            padding: 26px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); }
+    .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
+           padding: 5px 11px; font-size: 12px; }
+    h1 { margin: 14px 0 6px; font-size: 26px; }
+    h2 { font-size: 19px; margin: 26px 0 10px; }
+    h3 { font-size: 16px; margin: 18px 0 6px; }
+    p, li { line-height: 1.7; color: #46536a; }
+    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
+    .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+    .kpi { background: #f8faff; border: 1px solid #e3eaf8; border-radius: 12px; padding: 12px; }
+    .kpi strong { display: block; font-size: 20px; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e8edf5; vertical-align: top; }
+    th { color: #5b6884; font-weight: 600; }
+    .ok { color: #1a7f3c; }
+    .bad { color: #a52121; }
+    pre { background: #f7f9fc; border: 1px solid #e8edf5; border-radius: 12px;
+          padding: 16px; white-space: pre-wrap; line-height: 1.65; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <span class="tag">{{ row.status }} · v{{ row.version }}</span>
+    <h1>{{ row.review_id }} · 留任沟通复核计划</h1>
+    <p>{{ diff }}</p>
+    <div class="kpis">
+      <div class="kpi">议题<strong>{{ row.topic_count }}</strong></div>
+      <div class="kpi">阻断<strong>{{ row.blocking }}</strong></div>
+      <div class="kpi">门禁<strong>{{ gates }}</strong></div>
+      <div class="kpi">信号<strong>{{ row.facts.counts.signals }}</strong></div>
+      <div class="kpi">总分<strong>{{ row.facts.total_score }}</strong></div>
+    </div>
+
+    <h2>员工与风险等级</h2>
+    <p>
+      {{ row.facts.employee.employee_id }} / {{ row.facts.employee.role }} /
+      {{ row.facts.employee.level }} / 现岗 {{ row.facts.employee.months_in_role }} 个月；
+      风险等级 <strong>{{ row.facts.risk_level }}</strong>，结论档位
+      <strong>{{ row.facts.stance.label }}</strong>。
+    </p>
+
+    <h2>维度分</h2>
+    <table>
+      <thead><tr><th>维度</th><th>权重</th><th>维度分</th><th>强度</th><th>信号</th></tr></thead>
+      <tbody>
+      {% for item in row.facts.dimensions %}
+        <tr>
+          <td>{{ item.dimension_label }}</td>
+          <td>{{ item.weight }}</td>
+          <td>{{ item.score }}</td>
+          <td>{{ item.band_label }}</td>
+          <td>{{ item.signal_ids | join('/') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>需人工核实的议题（程序给定）</h2>
+    <table>
+      <thead><tr><th>议题</th><th>维度</th><th>分值</th><th>信号</th></tr></thead>
+      <tbody>
+      {% for item in row.facts.topics %}
+        <tr>
+          <td><code>{{ item.topic_id }}</code></td>
+          <td>{{ item.dimension_label }}</td>
+          <td>{{ item.score }}</td>
+          <td>{{ item.signal_ids | join('/') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>复核计划（模型）</h2>
+    <p>{{ row.payload.summary }}</p>
+    {% for item in row.payload.topics %}
+      <h3>议题 {{ loop.index }} · {{ item.topic_id }}</h3>
+      <p>提问：{{ item.ask }}</p>
+      <p>核实：{{ item.verify }}</p>
+      <p>观察：{{ item.watch_for }}</p>
+      <p>依据：{{ item.reason }}</p>
+    {% endfor %}
+
+    <h2>沟通前动作</h2>
+    <ul>
+      {% for item in row.payload.checks %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+
+    <h2>误判与合规提示</h2>
+    <ul>
+      {% for item in row.payload.risks %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+
+    <h2>程序提示</h2>
+    {% if row.facts.problems %}
+    <ul>
+      {% for item in row.facts.problems %}
+      <li>[{{ item.severity }}] <code>{{ item.code }}</code> {{ item.reason }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>无阻断或提醒。</p>
+    {% endif %}
+
+    <h2>{{ gates }} 项门禁明细</h2>
+    <table>
+      <thead><tr><th>编号</th><th>检查</th><th>结果</th><th>说明</th></tr></thead>
+      <tbody>
+      {% for item in row.marks.checks %}
+        <tr>
+          <td>{{ item.id }}</td>
+          <td>{{ item.title }}</td>
+          <td class="{{ 'ok' if item.passed else 'bad' }}">{{ '通过' if item.passed else '未过' }}</td>
+          <td>{{ item.detail }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>来源与摘要</h2>
+    <ul>
+      {% for source in row.sources %}<li>{{ source.name }}（{{ source.version }}）</li>{% endfor %}
+    </ul>
+    <p>输入摘要 <code>{{ row.input_sha256[:16] }}</code>，成稿摘要 <code>{{ row.proof[:16] }}</code>。</p>
+
+    <h2>Markdown 成稿</h2>
+    <pre>{{ row.markdown }}</pre>
+  </section>
+</main>
+</body>
+</html>

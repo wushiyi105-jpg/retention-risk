@@ -10,8 +10,9 @@
 
 ## 工程入口
 
-- CLI：`python -m retention_risk intake --input examples/retention-risk-case.json`
+- CLI：`python -m retention_risk run --input examples/retention-risk-case.json`（需先按 `.env.example` 配好模型变量）
 - Web：`uvicorn retention_risk.iface.web:app`
+- 合成证据：`python scripts/synthetic_evidence.py`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

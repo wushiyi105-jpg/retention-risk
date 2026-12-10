@@ -1,35 +1,97 @@
 {
   "case_id": "retention-risk-synthetic-001",
   "title": "离职预警",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "context": "合成输入：员工与信号均为虚构，仅用于演示规则打分、议题裁量与留任沟通复核计划生成，不代表任何真实员工记录。",
   "facts": {
     "synthetic": true,
-    "scenario": "合成样例：离职预警；仅用于建仓与契约测试，不代表真实业务记录",
-    "candidate": {
-      "id": "SYN-CAND-001",
-      "years": 2
+    "as_of": "2026-12-11",
+    "employee": {
+      "employee_id": "EMP-3041",
+      "role": "供应链计划专员",
+      "level": "P5",
+      "hire_date": "2023-03-15",
+      "months_in_role": 30
     },
-    "job": {
-      "title": "示例岗位",
-      "requirements": [
-        "合成要求"
-      ]
-    },
-    "evidence": [
+    "signals": [
       {
-        "kind": "项目",
-        "text": "合成经历证据"
+        "signal_id": "S01",
+        "dimension": "ATTENDANCE",
+        "label": "近 3 月迟到次数",
+        "value": 7,
+        "unit": "次",
+        "as_of": "2026-11-30",
+        "origin": "考勤系统导出（用户授权）"
+      },
+      {
+        "signal_id": "S02",
+        "dimension": "PERFORMANCE",
+        "label": "目标完成率环比下降",
+        "value": 12,
+        "unit": "个百分点",
+        "as_of": "2026-09-30",
+        "origin": "绩效系统导出"
+      },
+      {
+        "signal_id": "S03",
+        "dimension": "ENGAGEMENT",
+        "label": "近 3 月一对一沟通缺席",
+        "value": 3,
+        "unit": "次",
+        "as_of": "2026-11-15",
+        "origin": "直属主管记录（用户授权）"
+      },
+      {
+        "signal_id": "S04",
+        "dimension": "COMPENSATION",
+        "label": "薪酬低于同岗分位",
+        "value": 6,
+        "unit": "个百分点",
+        "as_of": "2026-10-31",
+        "origin": "薪酬台账（用户授权）"
+      },
+      {
+        "signal_id": "S05",
+        "dimension": "CAREER",
+        "label": "距上次晋升时长",
+        "value": 26,
+        "unit": "个月",
+        "as_of": "2026-03-31",
+        "origin": "人事档案（用户授权）"
+      },
+      {
+        "signal_id": "S06",
+        "dimension": "ATTENDANCE",
+        "label": "近 3 月临时请假",
+        "value": 3,
+        "unit": "次",
+        "as_of": "2026-11-30",
+        "origin": "考勤系统导出（用户授权）"
+      }
+    ],
+    "context_notes": [
+      {
+        "note_id": "N01",
+        "text": "员工在最近一次季度沟通中提到希望明确晋升标准，未提及离职意向。"
+      },
+      {
+        "note_id": "N02",
+        "text": "团队在 10 月经历一次组织调整，汇报关系变化一次。"
       }
     ]
   },
   "sources": [
     {
       "name": "离职预警合成样例",
-      "version": "2026-12-10",
+      "version": "2026-12-11",
+      "note": "synthetic fixture"
+    },
+    {
+      "name": "组织与岗位编制说明（合成）",
+      "version": "2026-Q4",
       "note": "synthetic fixture"
     }
   ],
   "user_preferences": [
-    "待阶段 B 由用户输入补充"
+    "沟通口径以事实核实为先，不做离职预测"
   ]
 }
