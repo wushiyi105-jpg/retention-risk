@@ -159,7 +159,7 @@ def _topics(dimensions: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "band_label": item["band_label"],
                 "signal_ids": list(item["signal_ids"]),
                 "reason": (
-                    f"{item['dimension_label']}维度累计 {item['score']} 分"
+                    f"议题 {item['dimension']}（{item['dimension_label']}）累计 {item['score']} 分"
                     f"（{item['band_label']}），涉及信号 {'/'.join(item['signal_ids'])}，"
                     "需人工核实后再决定是否沟通。"
                 ),
