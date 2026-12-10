@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lizhi"
+name = "retention_risk"
 version = "0.1.0"
 description = "离职预警：风险预警，非招聘"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-lizhi = "lizhi.iface.cli:app"
+retention_risk = "retention_risk.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["lizhi"]
+packages = ["retention_risk"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["lizhi"]
+known-first-party = ["retention_risk"]

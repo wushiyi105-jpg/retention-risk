@@ -1,4 +1,4 @@
-"""FastAPI entry point for lizhi."""
+"""FastAPI entry point for retention_risk."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,8 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from lizhi import __version__
-from lizhi.domain.engine import CaseValidationError, build_draft
+from retention_risk import __version__
+from retention_risk.domain.engine import CaseValidationError, build_draft
 
 app = FastAPI(title="离职预警", version=__version__)
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))

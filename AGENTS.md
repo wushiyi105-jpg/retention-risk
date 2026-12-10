@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-24-lizhi-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-24-retention-risk-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m lizhi intake --input examples/lizhi-case.json`
-- Web：`uvicorn lizhi.iface.web:app`
+- CLI：`python -m retention_risk intake --input examples/retention-risk-case.json`
+- Web：`uvicorn retention_risk.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

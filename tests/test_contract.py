@@ -1,4 +1,4 @@
-"""Stage-A contract tests for lizhi."""
+"""Stage-A contract tests for retention_risk."""
 from __future__ import annotations
 
 import json
@@ -8,12 +8,12 @@ from typing import Any
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from lizhi.domain.engine import CaseValidationError, build_draft, canonical_digest
-from lizhi.iface.cli import app
-from lizhi.iface.web import app as web_app
+from retention_risk.domain.engine import CaseValidationError, build_draft, canonical_digest
+from retention_risk.iface.cli import app
+from retention_risk.iface.web import app as web_app
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PATH = ROOT / "examples" / "lizhi-case.json"
+SAMPLE_PATH = ROOT / "examples" / "retention-risk-case.json"
 runner = CliRunner()
 client = TestClient(web_app)
 
@@ -24,7 +24,7 @@ def sample() -> dict[str, Any]:
 
 def test_sample_is_synthetic_and_complete() -> None:
     case = sample()
-    assert case["case_id"] == "lizhi-synthetic-001"
+    assert case["case_id"] == "retention-risk-synthetic-001"
     assert case["facts"]["synthetic"] is True
     assert case["sources"]
 

@@ -1,4 +1,4 @@
-"""Typer command line for lizhi."""
+"""Typer command line for retention_risk."""
 from __future__ import annotations
 
 import json
@@ -8,8 +8,8 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from lizhi import __version__
-from lizhi.domain.engine import CaseValidationError, build_draft, load_case
+from retention_risk import __version__
+from retention_risk.domain.engine import CaseValidationError, build_draft, load_case
 
 app = typer.Typer(help="离职预警：风险预警，非招聘")
 console = Console()
@@ -36,8 +36,8 @@ def intake(
 @app.command()
 def doctor() -> None:
     """Report package and sample availability."""
-    sample = Path(__file__).resolve().parents[2] / "examples" / "lizhi-case.json"
-    console.print(f"package=lizhi version={__version__}")
+    sample = Path(__file__).resolve().parents[2] / "examples" / "retention-risk-case.json"
+    console.print(f"package=retention_risk version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
     if not sample.exists():
         raise typer.Exit(1)

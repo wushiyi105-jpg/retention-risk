@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m lizhi intake --input examples/lizhi-case.json --out draft.json
-uvicorn lizhi.iface.web:app --reload
+python -m retention_risk intake --input examples/retention-risk-case.json --out draft.json
+uvicorn retention_risk.iface.web:app --reload
 ```
 
 ## Author
