@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-阶段 B 完成：运行时模型真实参与核心任务。程序按授权信号规则打分并给定**需人工核实的议题**，模型把这些议题写成可执行的留任沟通复核计划，经七族 20 项门禁校验后落库，支持改稿、确认与导出。
+阶段 C 完成：运行时模型先通过 7 个只读工具取证，再写留任沟通复核计划。程序按授权信号规则打分并给定**需人工核实的议题**；模型最多 5 步，至少两个不同工具成功后才能交终稿，经七族 20 项门禁校验后落库，确认时重放工具观察。
 
 ## 核心模型任务
 
@@ -37,9 +37,9 @@ uvicorn retention_risk.iface.web:app --reload
 
 ## 接口
 
-CLI 8 命令：`intake` / `run` / `show` / `export` / `revise` / `confirm` / `history` / `doctor`，退出码 2 输入、3 模型、4 门禁、5 状态冲突。
+CLI 13 命令：`intake` / `run` / `agent` / `show` / `export` / `revise` / `confirm` / `history` / `doctor`，以及 `settings show|set|clear|probe`；退出码 2 输入、3 模型、4 门禁、5 状态冲突。
 
-Web 11 端点：`GET /`、`POST /intake`、`POST|GET /reports`、`GET /reports/{id}`、`GET /reports/{id}/page`、`GET /reports/{id}/sheet`、`POST /reports/{id}/edits`、`POST /reports/{id}/confirm`、`POST /sample`、`GET /healthz`。
+Web 七页 + API：`GET /`、`/workbench`、`/intake`、`/reports-page`、`/agent`、`/settings`、`/about`、`/reports/{id}/page`；`POST /agent/reports`、`POST /reports`、`POST /sample`、`GET /reports/{id}`、`GET /reports/{id}/sheet`、`POST /reports/{id}/edits`、`POST /reports/{id}/confirm`、`GET|POST /api/settings`、`POST /api/settings/probe|clear`。
 
 ## 门禁
 
@@ -55,9 +55,9 @@ Web 11 端点：`GET /`、`POST /intake`、`POST|GET /reports`、`GET /reports/{
 retention_risk/
   domain/       spec / facts / model / gate / render / store / engine
   iface/        Typer CLI / FastAPI Web
-  templates/    Web 首页与计划详情
+  templates/    七页模板与计划详情
 examples/       合成输入
-scripts/        合成 HTTP 证据脚本
+scripts/        单次与 agent 合成 HTTP 证据脚本
 docs/           商用标准、AI 能力边界、构建状态
 tests/          契约、事实、模型、门禁、流程测试
 ```

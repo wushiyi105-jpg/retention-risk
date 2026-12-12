@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero"><p class="kicker">报告</p><h1>留任沟通复核计划</h1>
+<p>按更新时间倒序；点开详情可看议题、门禁与工具证据。</p></section>
+{% if rows %}
+<table class="table"><thead><tr><th>编号</th><th>员工/案例</th><th>风险</th><th>状态</th><th>议题</th></tr></thead><tbody>
+{% for row in rows %}<tr><td><a href="/reports/{{ row.review_id }}/page">{{ row.review_id }}</a></td><td>{{ row.title }}</td><td>{{ row.payload.summary }}</td><td>{{ row.status }}</td><td>{{ row.topic_count }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="empty">还没有计划；去模型助手生成第一份。</p>{% endif %}
+{% endblock %}

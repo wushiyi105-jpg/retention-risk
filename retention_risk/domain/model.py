@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -50,9 +51,18 @@ class ModelConfig:
 
     @classmethod
     def from_env(cls) -> ModelConfig:
-        base_url = os.environ.get("RETENTION_RISK_MODEL_BASE_URL", "").strip()
-        api_key = os.environ.get("RETENTION_RISK_MODEL_API_KEY", "").strip()
-        model = os.environ.get("RETENTION_RISK_MODEL_NAME", "").strip()
+        base_url = (
+            os.environ.get("RETENTION_RISK_MODEL_BASE_URL")
+            or os.environ.get("LLM_BASE_URL", "")
+        ).strip()
+        api_key = (
+            os.environ.get("RETENTION_RISK_MODEL_API_KEY")
+            or os.environ.get("LLM_API_KEY", "")
+        ).strip()
+        model = (
+            os.environ.get("RETENTION_RISK_MODEL_NAME")
+            or os.environ.get("LLM_MODEL", "")
+        ).strip()
         if not base_url or not api_key or not model:
             raise ModelConfigError(
                 "RETENTION_RISK_MODEL_BASE_URL / RETENTION_RISK_MODEL_API_KEY / "
@@ -97,6 +107,24 @@ class HttpTransport:
             return json.loads(body)
         except json.JSONDecodeError as exc:
             raise ModelOutputError("model response is not JSON") from exc
+
+
+def probe_model() -> dict[str, Any]:
+    """Single tiny call used by BYOK settings to verify connectivity."""
+    config = ModelConfig.from_env()
+    transport = HttpTransport(config)
+    started = time.monotonic()
+    response = transport.post([{"role": "user", "content": "ping"}])
+    elapsed = round((time.monotonic() - started) * 1000, 1)
+    choices = response.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise ModelOutputError("probe response has no choices")
+    return {
+        "status": "ok",
+        "model": config.model,
+        "http_requests": transport.requests_made,
+        "latency_ms": elapsed,
+    }
 
 
 def build_messages(facts: dict[str, Any]) -> list[dict[str, str]]:

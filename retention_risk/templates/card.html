@@ -113,6 +113,31 @@
     <p>无阻断或提醒。</p>
     {% endif %}
 
+    <h2>工具取证</h2>
+    {% if row.marks.agent_plan %}
+    <table>
+      <thead><tr><th>步骤</th><th>动作</th><th>工具</th><th>原因</th><th>结果</th></tr></thead>
+      <tbody>
+      {% for step in row.marks.agent_plan.trace %}
+        <tr>
+          <td>{{ step.step }}</td>
+          <td>{{ step.action }}</td>
+          <td><code>{{ step.tool or '—' }}</code></td>
+          <td>{{ step.reason }}</td>
+          <td class="{{ 'ok' if step.ok else 'bad' }}">{{ '成功' if step.ok else (step.error or '失败') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p>计划摘要 <code>{{ row.marks.agent_plan.summary.tools | join(' → ') }}</code>，
+       步骤 {{ row.marks.agent_plan.summary.step_count }}、工具 {{ row.marks.agent_plan.summary.tool_calls }} 次、HTTP {{ row.marks.agent_plan.http_requests }} 次。</p>
+    {% if row.marks.plan_sha256 %}
+    <p>计划 SHA <code>{{ row.marks.plan_sha256[:16] }}</code>，成稿 SHA <code>{{ row.marks.final_sha256[:16] }}</code>。</p>
+    {% endif %}
+    {% else %}
+    <p>本条为单次模型路径，无工具轨迹。</p>
+    {% endif %}
+
     <h2>{{ gates }} 项门禁明细</h2>
     <table>
       <thead><tr><th>编号</th><th>检查</th><th>结果</th><th>说明</th></tr></thead>

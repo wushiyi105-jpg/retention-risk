@@ -7,10 +7,11 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from retention_risk import __version__
-from retention_risk.domain import spec
+from retention_risk.domain import ai_settings, spec
 from retention_risk.domain.engine import (
     CaseValidationError,
     ConfirmedVersionError,
@@ -22,6 +23,7 @@ from retention_risk.domain.engine import (
     apply_edits,
     build_draft,
     confirm_plan,
+    run_agent_plan,
     run_plan,
 )
 from retention_risk.domain.model import (
@@ -30,9 +32,15 @@ from retention_risk.domain.model import (
     ModelOutputError,
     ModelTimeout,
 )
+from retention_risk.domain.plan import PlanError
 from retention_risk.domain.store import PlanStore
 
 app = FastAPI(title="离职预警", version=__version__)
+app.mount(
+    "/static",
+    StaticFiles(directory=str(Path(__file__).resolve().parents[1] / "static")),
+    name="static",
+)
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
 SAMPLE = Path(__file__).resolve().parents[2] / "examples" / "retention-risk-case.json"
 
@@ -50,19 +58,14 @@ def _row(review_id: str) -> dict[str, Any]:
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    store = _store()
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name="workbench.html",
         context={
-            "title": "离职预警",
+            "title": "离职预警 · 总览",
+            "version": __version__,
             "difference": spec.DIFFERENCE,
-            "model_task": spec.MODEL_TASK,
-            "artifact": spec.ARTIFACT_KIND,
-            "stage": "B · 模型参与 + 20 项门禁",
-            "stats": store.summary(),
-            "rows": store.list(),
-            "gates": spec.GATE_CHECKS,
+            "stats": _store().summary(),
         },
     )
 
@@ -158,6 +161,137 @@ def sample() -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"failed": exc.gate["failed"]}) from exc
     return {"review_id": record["review_id"], "status": record["status"],
             "gates": gate["checks_count"], "topics": record["topic_count"]}
+
+
+@app.get("/workbench", response_class=HTMLResponse)
+def workbench(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="workbench.html",
+        context={
+            "title": "离职预警 · 总览",
+            "version": __version__,
+            "difference": spec.DIFFERENCE,
+            "stats": _store().summary(),
+        },
+    )
+
+
+@app.get("/intake", response_class=HTMLResponse)
+def intake_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request, name="intake.html", context={"title": "录入", "version": __version__}
+    )
+
+
+@app.get("/reports-page", response_class=HTMLResponse)
+def reports_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="reports.html",
+        context={"title": "报告", "version": __version__, "rows": _store().list()},
+    )
+
+
+@app.get("/agent", response_class=HTMLResponse)
+def agent_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request, name="agent.html", context={"title": "模型助手", "version": __version__}
+    )
+
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request) -> HTMLResponse:
+    view = ai_settings.settings_view()
+    return templates.TemplateResponse(
+        request=request,
+        name="settings.html",
+        context={
+            "title": "设置",
+            "version": __version__,
+            "view": json.dumps(view, ensure_ascii=False),
+        },
+    )
+
+
+@app.get("/about", response_class=HTMLResponse)
+def about_page(request: Request) -> HTMLResponse:
+    checks = [{"name": name, "desc": ""} for name in spec.CHECK_IDS]
+    return templates.TemplateResponse(
+        request=request,
+        name="about.html",
+        context={
+            "title": "可靠性",
+            "version": __version__,
+            "model_task": spec.MODEL_TASK,
+            "checks": checks,
+        },
+    )
+
+
+@app.get("/sample-case")
+def sample_case() -> dict[str, Any]:
+    return json.loads(SAMPLE.read_text(encoding="utf-8"))
+
+
+@app.get("/api/settings")
+def settings_view() -> dict[str, Any]:
+    return ai_settings.settings_view()
+
+
+@app.post("/api/settings")
+def save_settings(payload: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return ai_settings.save_settings(
+            str(payload.get("base_url", "")),
+            str(payload.get("model", "")),
+            payload.get("api_key") or None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/settings/clear")
+def clear_settings() -> dict[str, Any]:
+    return ai_settings.clear_key()
+
+
+@app.post("/api/settings/probe")
+def probe_settings() -> dict[str, Any]:
+    try:
+        return ai_settings.probe_saved()
+    except ModelConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (ModelTimeout, ModelHTTPError, ModelOutputError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/agent/reports")
+def agent_report(case: dict[str, Any]) -> dict[str, Any]:
+    try:
+        record = run_agent_plan(case)
+    except (CaseValidationError, FactsError, PlanError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ModelConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (ModelTimeout, ModelHTTPError, ModelOutputError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except GateFailure as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "gate failed", "failed": exc.gate["failed"],
+                    "review_id": exc.record["review_id"]},
+        ) from exc
+    plan = record.get("agent_plan") or {}
+    return {
+        "review_id": record["review_id"],
+        "status": record["status"],
+        "steps": plan.get("summary", {}).get("step_count", 0),
+        "tools": plan.get("summary", {}).get("tools", []),
+        "plan_sha256": record.get("plan_sha256", ""),
+        "final_sha256": record.get("final_sha256", ""),
+        "page": f"/reports/{record['review_id']}/page",
+    }
 
 
 @app.get("/healthz")

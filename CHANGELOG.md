@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 - 2026-12-12
+
+- 阶段 C：模型先通过 7 个只读工具取证，再写留任沟通复核计划；tool-or-final 最多 5 步，至少两个不同工具成功。
+- 新增 `domain/{tools,plan,ai_settings}.py`、`run_agent_plan`、确认时工具观察重放与 `plan_sha256` / `final_sha256`。
+- 新增 BYOK：SQLite 单行加密封存、掩码回显、Web 设置页与 CLI `settings show|set|clear|probe`。
+- 新增七页 UI（总览/工作台/录入/报告/模型助手/设置/可靠性）与 9 张截图，含 390 宽移动端。
+- 测试增至 73+9；CI 新增 agent tool-loop 证据与校验；新增 `docs/{PAGES,SELF_CHECK}.md`。
+- 修正：单次与 agent 路径均复用同一 20 项门禁；未授权来源先阻断。
+
 ## 0.2.0 - 2026-12-11
 
 - 阶段 B：程序按授权信号分档打分，算出维度分、总分、风险等级、需核实信号与议题清单。

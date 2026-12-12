@@ -11,9 +11,12 @@ from typing import Any
 from retention_risk.domain import spec
 from retention_risk.domain.facts import FactsError, build_facts
 from retention_risk.domain.gate import check_output
-from retention_risk.domain.model import ModelConfig, generate
+from retention_risk.domain.model import HttpTransport, ModelConfig, build_messages, generate
+from retention_risk.domain.plan import PlanError, plan_summary, replay_tools
+from retention_risk.domain.plan import run_agent_plan as run_tool_plan
 from retention_risk.domain.render import render_markdown
 from retention_risk.domain.store import PlanStore
+from retention_risk.domain.tools import TOOL_STEP_LIMIT
 
 REQUIRED_FIELDS = ("case_id", "title", "context", "facts", "sources")
 ARTIFACT_KIND = spec.ARTIFACT_KIND
@@ -133,11 +136,15 @@ def assemble(
     gate: dict[str, Any],
     version: int = 1,
     status: str = "model_validated",
+    plan: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     input_sha = canonical_digest(case)
     review_id = _review_id(input_sha, version, output)
     markdown = render_markdown({**case, "review_id": review_id}, facts, output)
-    return {
+    marks = dict(gate)
+    if plan:
+        marks["agent_plan"] = plan
+    record = {
         "review_id": review_id,
         "case_id": case["case_id"],
         "title": case["title"],
@@ -148,12 +155,26 @@ def assemble(
         "topic_count": facts["counts"]["topics"],
         "blocking": facts["counts"]["blocking"],
         "payload": output,
-        "marks": gate,
+        "marks": marks,
         "markdown": markdown,
         "edits": [],
         "facts": facts,
         "proof": hashlib.sha256(markdown.encode("utf-8")).hexdigest(),
     }
+    if plan:
+        record["agent_plan"] = plan
+        record["plan_sha256"] = _digest(plan)
+        record["final_sha256"] = _digest(
+            {
+                "input": input_sha,
+                "output": output,
+                "gate": {"passed": gate["passed"], "failed": gate["failed"]},
+                "plan": plan,
+            }
+        )
+        marks["plan_sha256"] = record["plan_sha256"]
+        marks["final_sha256"] = record["final_sha256"]
+    return record
 
 
 def _write_evidence(record: dict[str, Any], gate: dict[str, Any], requests: int) -> Path | None:
@@ -185,8 +206,9 @@ def _write_evidence(record: dict[str, Any], gate: dict[str, Any], requests: int)
         "review_id": record["review_id"],
         "digests": {
             "input_sha256": record["input_sha256"],
-            "final_sha256": record["proof"],
+            "final_sha256": record.get("final_sha256") or record["proof"],
             "review_id": record["review_id"],
+            "plan_sha256": record.get("plan_sha256", ""),
         },
         "summary_length": len(record["payload"]["summary"]),
         "topics": len(record["payload"]["topics"]),
@@ -196,6 +218,87 @@ def _write_evidence(record: dict[str, Any], gate: dict[str, Any], requests: int)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+def _extract_decision(envelope: dict[str, Any]) -> dict[str, Any]:
+    choices = envelope.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise PlanError("model response has no choices")
+    content = choices[0].get("message", {}).get("content", "")
+    if not isinstance(content, str) or not content.strip():
+        raise PlanError("model response content is empty")
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.startswith("json"):
+            text = text[4:]
+    try:
+        return json.loads(text.strip())
+    except json.JSONDecodeError as exc:
+        raise PlanError(f"model decision is not JSON: {exc}") from exc
+
+
+def run_agent_plan(
+    case: dict[str, Any],
+    decide: Any = None,
+    transport: Any = None,
+    store: PlanStore | None = None,
+    config: ModelConfig | None = None,
+) -> dict[str, Any]:
+    """Runtime model reads authorized signals via tools, then submits the plan."""
+    validate_case(case)
+    store = store or PlanStore()
+    facts = build_facts(case)
+    source_refs = [
+        {"name": item["name"].strip(), "version": item["version"].strip()}
+        for item in case["sources"]
+    ]
+    if decide is None:
+        if transport is None:
+            if config is None:
+                config = ModelConfig.from_env()
+            transport = HttpTransport(config)
+
+        def default_decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
+            tools = json.dumps(state["tools"], ensure_ascii=False)
+            history = json.dumps(trace, ensure_ascii=False, default=str)
+            instruction = (
+                "你可以调用只读工具读取员工授权信号、维度、议题与问题证据，然后一次性给出最终留任沟通复核计划。"
+                "每步只输出一个 JSON 对象：\n"
+                '调用工具时：{"action":"tool","tool":"工具名","args":{...},"reason":"为什么查"}\n'
+                '给出终稿时：{"action":"final","output":{summary,topics,checks,risks},"reason":"结论"}\n'
+                f"可用工具：{tools}\n已执行步骤：{history}\n"
+                f"当前是第 {state['step']} 步，最多 {TOOL_STEP_LIMIT} 步。"
+                "至少先调用两个不同工具读取证据，再给终稿；终稿必须通过全部确定性门禁。"
+            )
+            envelope = transport.post(
+                build_messages(facts) + [{"role": "user", "content": instruction}]
+            )
+            return _extract_decision(envelope)
+
+        decide = default_decide
+
+    output, trace = run_tool_plan(facts, source_refs, decide)
+    gate = check_output(output, facts)
+    plan = {
+        "trace": trace,
+        "summary": plan_summary(trace),
+        "http_requests": getattr(transport, "requests_made", 0),
+    }
+    record = assemble(
+        case,
+        facts,
+        output,
+        gate,
+        plan=plan,
+        status="model_validated" if gate["passed"] else "gate_failed",
+    )
+    record["requests"] = plan["http_requests"]
+    store.save(record)
+    if not gate["passed"]:
+        raise GateFailure(gate, record)
+    _write_evidence(record, gate, plan["http_requests"])
+    return record
 
 
 def run_plan(
@@ -278,12 +381,21 @@ def confirm_plan(review_id: str, store: PlanStore | None = None) -> dict[str, An
     actual = hashlib.sha256(row["markdown"].encode("utf-8")).hexdigest()
     if actual != row["proof"]:
         raise TamperError(f"{review_id} markdown changed after generation")
+    plan = (row.get("marks") or {}).get("agent_plan") or {}
+    if plan.get("trace"):
+        replay_tools(row["facts"], row["sources"], plan["trace"])
     check = check_output(row["payload"], row["facts"])
     if not check["passed"]:
         raise TamperError(f"{review_id} payload no longer passes gates: {check['failed']}")
     if row["status"] == "confirmed":
         return row
-    record = {**row, "status": "confirmed", "marks": check,
+    new_marks = dict(check)
+    if plan:
+        new_marks["agent_plan"] = plan
+        for key in ("plan_sha256", "final_sha256"):
+            if key in (row.get("marks") or {}):
+                new_marks[key] = row["marks"][key]
+    record = {**row, "status": "confirmed", "marks": new_marks,
               "proof": actual}
     store.save(record)
     return store.get(review_id) or record
@@ -306,5 +418,6 @@ __all__ = [
     "confirm_plan",
     "load_case",
     "run_plan",
+    "run_agent_plan",
     "validate_case",
 ]

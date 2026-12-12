@@ -30,6 +30,10 @@ CREATE TABLE IF NOT EXISTS plans (
 """
 
 
+def db_path() -> Path:
+    return Path(os.environ.get("RETENTION_RISK_DB") or "build/retention-risk.sqlite3")
+
+
 def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 

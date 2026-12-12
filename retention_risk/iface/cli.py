@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 
 from retention_risk import __version__
-from retention_risk.domain import spec
+from retention_risk.domain import ai_settings, spec
 from retention_risk.domain.engine import (
     CaseValidationError,
     ConfirmedVersionError,
@@ -22,6 +22,7 @@ from retention_risk.domain.engine import (
     build_draft,
     confirm_plan,
     load_case,
+    run_agent_plan,
     run_plan,
 )
 from retention_risk.domain.model import (
@@ -82,6 +83,69 @@ def run(
         f"复核计划完成：{record['review_id']} 版本 {record['version']} "
         f"状态 {record['status']} 议题 {record['topic_count']} 项 阻断 {record['blocking']} 条"
     )
+
+
+@app.command()
+def agent(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+    db: Annotated[Path | None, typer.Option("--db", dir_okay=False)] = None,
+) -> None:
+    """Model reads evidence through tools, then writes the plan."""
+    store = PlanStore(db)
+    try:
+        case = load_case(input_path)
+        record = run_agent_plan(case, store=store)
+    except (CaseValidationError, FactsError) as exc:
+        _fail(f"输入无效：{exc}", 2)
+    except ModelConfigError as exc:
+        _fail(f"模型未配置：{exc}", 3)
+    except (ModelTimeout, ModelHTTPError, ModelOutputError) as exc:
+        _fail(f"模型调用失败：{exc}", 3)
+    except GateFailure as exc:
+        console.print(f"[red]门禁未通过：{exc.gate['failed']}[/red]")
+        raise typer.Exit(4) from exc
+    summary = record["agent_plan"]["summary"]
+    console.print(
+        f"工具 {summary['tool_calls']} 次，步骤 {summary['step_count']} 步，门禁 20 项通过"
+    )
+    console.print(
+        f"复核计划完成：{record['review_id']} 状态 {record['status']} "
+        f"议题 {record['topic_count']} 项 阻断 {record['blocking']} 条"
+    )
+
+
+settings_app = typer.Typer(help="BYOK 模型设置")
+app.add_typer(settings_app, name="settings")
+
+
+@settings_app.command("show")
+def settings_show() -> None:
+    console.print(json.dumps(ai_settings.settings_view(), ensure_ascii=False, indent=2))
+
+
+@settings_app.command("set")
+def settings_set(
+    base_url: Annotated[str, typer.Option("--base-url")],
+    model: Annotated[str, typer.Option("--model")],
+    api_key: Annotated[str, typer.Option("--api-key")] = "",
+) -> None:
+    view = ai_settings.save_settings(base_url, model, api_key or None)
+    console.print(json.dumps(view, ensure_ascii=False))
+
+
+@settings_app.command("clear")
+def settings_clear() -> None:
+    console.print(json.dumps(ai_settings.clear_key(), ensure_ascii=False))
+
+
+@settings_app.command("probe")
+def settings_probe() -> None:
+    try:
+        console.print(json.dumps(ai_settings.probe_saved(), ensure_ascii=False))
+    except ModelConfigError as exc:
+        _fail(f"模型未配置：{exc}", 3)
+    except (ModelTimeout, ModelHTTPError, ModelOutputError) as exc:
+        _fail(f"探活失败：{exc}", 3)
 
 
 @app.command()

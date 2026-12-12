@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="kicker">阶段 C · 运行时模型真实参与</p>
+  <h1>把授权信号组织成需人工核实的留任沟通议题</h1>
+  <p>{{ difference }}</p>
+  <div class="actions">
+    <a class="button primary" href="/agent">用模型助手生成</a>
+    <a class="button ghost" href="/intake">粘贴案例 JSON</a>
+  </div>
+</section>
+<section class="stats">
+  <div><span>计划数</span><strong>{{ stats.plans }}</strong></div>
+  <div><span>已确认</span><strong>{{ stats.confirmed }}</strong></div>
+  <div><span>平均议题</span><strong>{{ stats.avg_topics }}</strong></div>
+  <div><span>阻断</span><strong>{{ stats.blocking }}</strong></div>
+</section>
+{% endblock %}

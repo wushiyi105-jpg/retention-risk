@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero"><p class="kicker">录入</p><h1>粘贴案例 JSON</h1>
+<p>输入必须包含 case_id、title、context、facts、sources；先出草稿，再由运行时模型读取授权信号。</p></section>
+<section class="card">
+  <textarea id="case" rows="18" placeholder='{"case_id":"...","title":"...","context":"...","facts":{...},"sources":[...]}'></textarea>
+  <div class="actions"><button class="button primary" id="draft">校验并出草稿</button><button class="button ghost" id="run">模型生成计划</button></div>
+  <pre id="out">等待输入。</pre>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/workbench.js"></script>{% endblock %}

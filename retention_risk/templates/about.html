@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero"><p class="kicker">可靠性</p><h1>可复现、可核实、不越界</h1>
+<p>{{ model_task }}</p></section>
+<section class="stats">
+{% for item in checks %}<div class="card"><strong>{{ item.name }}</strong><span>{{ item.desc }}</span></div>{% endfor %}
+</section>
+<section class="card"><h2>边界</h2><p>只提出需人工核实与沟通的议题，不预测离职，不做绩效、薪酬、调岗或辞退决定；来源未带“授权”标记时先阻断。</p></section>
+{% endblock %}

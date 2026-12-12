@@ -2,13 +2,13 @@
 
 - 批次：`next40-20261210`
 - 任务 ID：`next40-24-retention-risk-20261210`
-- 当前阶段：B（模型参与 + 20 项门禁）
+- 当前阶段：C（只读取证 + tool-or-final + 20 项门禁）
 - 核心模型任务：基于用户授权信号组织需人工核实的留任沟通议题
 - 正式产物：留任沟通复核计划
 
 ## 模型职责
 
-模型在程序给定的事实范围内完成三件事：
+模型先通过 7 个只读工具读取授权信号、维度、议题与问题证据，再在程序给定的事实范围内完成三件事：
 
 1. 为每个**程序给定的议题**（topic_id 固定，不得增删）写一个可当面问出的沟通提问，落在该议题对应维度。
 2. 写清要核实什么、找谁核实、核对哪份记录，以及沟通中要观察的具体信号。
@@ -20,7 +20,7 @@
 
 行为信号(考勤/绩效/沟通)按维度分档（ATTENDANCE / PERFORMANCE / ENGAGEMENT / COMPENSATION / CAREER）取最高档、乘权重、求和，得到维度分与总分，再按阈值给出风险等级（高 ≥13、中 ≥5、低 <5）；同时算出需核实信号、单一信号提醒（R-SPARSE）、过期提醒（R-STALE）、未授权阻断（B-ORIGIN）与缺少背景记录提醒（R-NO-CONTEXT）。
 
-## 20 项门禁
+## 只读工具与协议\n\n7 个工具：`retention_overview`、`employee_detail`、`signal_detail`、`dimension_detail`、`topic_detail`、`problem_detail`、`source_lookup`。每步只能输出 `tool` 或 `final`；最多 5 步，至少两个不同工具成功后才能给终稿；未知工具或越界参数直接 409/422。确认时重放全部成功工具观察并比对 sha256。\n\n## 20 项门禁
 
 - G1 结构（6）：summary 150–450；议题条数与字段集；提问 20–120 且以「？」结尾；verify 20–120；watch_for 15–80；checks / risks 条数与长度。
 - G2 覆盖（4）：议题集合与程序严格相等；信号必须属于本议题维度；每条信号被本维度议题引用；summary 写明风险等级与人工核实。
@@ -34,4 +34,4 @@
 
 - 合成样例 6 条信号 → 5 个议题（ATTENDANCE / PERFORMANCE / ENGAGEMENT / COMPENSATION / CAREER），总分 12.0、风险等级 中、阻断 1 条（S02 未授权）、提醒 3 条（S05 过期、S03/S05 单信号）。
 - CLI 8 命令、Web 11 端点、SQLite 多版本、改稿重跑门禁、确认前摘要复核全部有测试覆盖。
-- 远端 CI 双版本执行 ruff、pytest 与合成 HTTP 证据校验，证据文件作 artifact 上传。
+- 远端 CI 双版本执行 ruff、pytest、单次合成 HTTP 证据与 agent tool-loop 证据，两份证据均作 artifact 上传。\n- 7 页 UI、9 张截图（含 390 宽移动端），BYOK 已接 Web 设置页与 CLI settings。

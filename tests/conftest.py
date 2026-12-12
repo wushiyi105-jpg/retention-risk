@@ -19,6 +19,10 @@ class ModelState:
         self.raw: str | None = None
         self.delay = 0.0
         self.requests = 0
+        self.queue: list[str] = []
+
+    def enqueue(self, content: str) -> None:
+        self.queue.append(content)
 
 
 @pytest.fixture
@@ -46,11 +50,12 @@ def model_server(model_state: ModelState):
                 import time
 
                 time.sleep(state.delay)
+            content = state.queue.pop(0) if state.queue else state.content
             if state.raw is not None:
                 body = state.raw
             else:
                 body = json.dumps(
-                    {"choices": [{"message": {"content": state.content or ""}}]},
+                    {"choices": [{"message": {"content": content or ""}}]},
                     ensure_ascii=False,
                 )
             data = body.encode("utf-8")
