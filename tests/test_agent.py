@@ -150,6 +150,12 @@ def test_confirm_replays_tools_and_rejects_tamper(model_state, model_server, tmp
 def test_byok_seal_save_and_apply_env(tmp_path, monkeypatch):
     monkeypatch.setenv("RETENTION_RISK_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.setenv("RETENTION_RISK_SETTINGS_SECRET", "unit-test-secret")
+    for key in (
+        "RETENTION_RISK_MODEL_BASE_URL",
+        "RETENTION_RISK_MODEL_API_KEY",
+        "RETENTION_RISK_MODEL_NAME",
+    ):
+        monkeypatch.setenv(key, "")
     token = seal("sk-unit-12345678")
     assert unseal(token) == "sk-unit-12345678"
     view = save_settings("https://api.example.com/v1", "glm-4.6", "sk-unit-12345678")
@@ -175,6 +181,12 @@ def test_seven_pages_and_static(tmp_path, monkeypatch):
 
 def test_agent_endpoint_maps_model_errors(tmp_path, monkeypatch):
     monkeypatch.setenv("RETENTION_RISK_DB", str(tmp_path / "web2.sqlite3"))
+    for key in (
+        "RETENTION_RISK_MODEL_BASE_URL",
+        "RETENTION_RISK_MODEL_API_KEY",
+        "RETENTION_RISK_MODEL_NAME",
+    ):
+        monkeypatch.delenv(key, raising=False)
     client = TestClient(app)
     response = client.post("/agent/reports", json=_case())
     assert response.status_code in (409, 503)

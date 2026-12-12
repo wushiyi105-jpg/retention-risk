@@ -21,8 +21,10 @@ class ModelState:
         self.requests = 0
         self.queue: list[str] = []
 
-    def enqueue(self, content: str) -> None:
-        self.queue.append(content)
+    def enqueue(self, content: str | dict) -> None:
+        self.queue.append(
+            content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+        )
 
 
 @pytest.fixture
