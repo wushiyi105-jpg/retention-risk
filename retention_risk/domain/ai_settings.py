@@ -141,6 +141,9 @@ def _overlay_env(view: dict[str, Any]) -> dict[str, str | None]:
         ("LLM_BASE_URL", view["base_url"]),
         ("LLM_MODEL", view["model"]),
         ("LLM_API_KEY", unseal(sealed) if sealed else ""),
+        ("RETENTION_RISK_MODEL_BASE_URL", view["base_url"]),
+        ("RETENTION_RISK_MODEL_NAME", view["model"]),
+        ("RETENTION_RISK_MODEL_API_KEY", unseal(sealed) if sealed else ""),
     ):
         if value:
             saved[name] = os.environ.get(name)

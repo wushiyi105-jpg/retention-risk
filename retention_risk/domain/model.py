@@ -51,18 +51,9 @@ class ModelConfig:
 
     @classmethod
     def from_env(cls) -> ModelConfig:
-        base_url = (
-            os.environ.get("RETENTION_RISK_MODEL_BASE_URL")
-            or os.environ.get("LLM_BASE_URL", "")
-        ).strip()
-        api_key = (
-            os.environ.get("RETENTION_RISK_MODEL_API_KEY")
-            or os.environ.get("LLM_API_KEY", "")
-        ).strip()
-        model = (
-            os.environ.get("RETENTION_RISK_MODEL_NAME")
-            or os.environ.get("LLM_MODEL", "")
-        ).strip()
+        base_url = os.environ.get("RETENTION_RISK_MODEL_BASE_URL", "").strip()
+        api_key = os.environ.get("RETENTION_RISK_MODEL_API_KEY", "").strip()
+        model = os.environ.get("RETENTION_RISK_MODEL_NAME", "").strip()
         if not base_url or not api_key or not model:
             raise ModelConfigError(
                 "RETENTION_RISK_MODEL_BASE_URL / RETENTION_RISK_MODEL_API_KEY / "

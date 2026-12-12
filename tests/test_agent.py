@@ -22,7 +22,7 @@ from retention_risk.domain.plan import run_agent_plan as plan_steps
 from retention_risk.domain.store import PlanStore
 from retention_risk.domain.tools import ToolArgumentError, ToolRegistry
 from retention_risk.iface.web import app
-from tests.conftest import sample_case
+from tests.conftest import SAMPLE_PATH
 from tests.fixture_model import valid_output
 
 
@@ -31,7 +31,7 @@ def _config(base: str) -> ModelConfig:
 
 
 def _case() -> dict:
-    return sample_case()
+    return json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
 
 
 def _refs(case: dict) -> list[dict]:
