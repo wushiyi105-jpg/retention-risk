@@ -383,7 +383,10 @@ def confirm_plan(review_id: str, store: PlanStore | None = None) -> dict[str, An
         raise TamperError(f"{review_id} markdown changed after generation")
     plan = (row.get("marks") or {}).get("agent_plan") or {}
     if plan.get("trace"):
-        replay_tools(row["facts"], row["sources"], plan["trace"])
+        try:
+            replay_tools(row["facts"], row["sources"], plan["trace"])
+        except PlanError as exc:
+            raise TamperError(f"{review_id} tool observations changed: {exc}") from exc
     check = check_output(row["payload"], row["facts"])
     if not check["passed"]:
         raise TamperError(f"{review_id} payload no longer passes gates: {check['failed']}")
