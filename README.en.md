@@ -26,4 +26,4 @@ uvicorn retention_risk.iface.web:app --reload
 
 ## Author
 
-Xiaomi · GitHub @wushiyi105-jpg · 17612850106
+Ophelia Hartwell · GitHub @wushiyi105-jpg · CandiceUrbanova@outlook.com
