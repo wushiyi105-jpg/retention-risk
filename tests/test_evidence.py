@@ -57,7 +57,7 @@ def test_generate_evidence_bundle(
     assert base_a_gate["passed"] is True
 
     base_b = _variant(facts, "B")
-    base_b["checks"] = [*base_b["checks"], "复核时保留原始核对记录并标注复核人。"]
+    base_b["checks"] = [*base_b["checks"], "复核时保留 1 份原始核对记录并由复核人核实签字。"]
     model_state.content = json.dumps(base_b, ensure_ascii=False)
     base_b_record, base_b_gate = run_plan(
         sample_case, store=PlanStore(tmp_path / "base-b.sqlite3")
