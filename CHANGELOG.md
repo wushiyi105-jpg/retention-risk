@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 - 2026-12-15
+
+- RR-R1：持久化完整 case、draft、原模型稿、模型稿、门禁、计划和调用元数据；确认时从原始 case 重建 facts/门禁/标识并重渲染 Markdown。
+- RR-R1：严格重放完整 Agent plan（连续步号、唯一 final、成功/失败工具、原模型稿绑定）；合法编辑保留计划、原稿和逐字段 before/after 日志，确认幂等路径也先验真。
+- RR-R2：base/Agent/Web/CLI/probe 共用逐字段实时 `effective_config`；外部非空 `LLM_*` 优先、clear 只清应用 Key、空 Key 不发 Authorization。
+- RR-R3：新增实际 case、确认 JSON/Markdown、模型交换、完整计划、失败恢复、编辑前后/日志和 live BYOK 证据；manifest 以原始字节 SHA256 与真实长度重读，并附单字节损坏负例。
+
 ## 0.4.0 - 2026-12-12
 
 - 阶段 C：模型先通过 7 个只读工具取证，再写留任沟通复核计划；tool-or-final 最多 5 步，至少两个不同工具成功。

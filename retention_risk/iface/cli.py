@@ -186,6 +186,8 @@ def revise(
         _fail(f"已确认版本不可改：{exc}", 5)
     except EditsRejected as exc:
         _fail(f"改稿被拒：{exc}", 4)
+    except TamperError as exc:
+        _fail(f"存储记录校验失败：{exc}", 5)
     console.print(
         f"已生成新版本：{record['review_id']} 版本 {record['version']} 状态 {record['status']}"
     )

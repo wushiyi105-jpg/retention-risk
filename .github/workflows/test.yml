@@ -32,7 +32,72 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Test
+        env:
+          RETENTION_RISK_TEST_EVIDENCE: evidence/test-evidence
         run: pytest -q --junitxml=junit.xml
+      - name: Verify test evidence
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path("evidence/test-evidence")
+          required = [
+              "case.json", "base-a-review.json", "base-b-review.json",
+              "base-a-review.md", "base-b-review.md",
+              "agent-http-exchanges.json", "agent-plan.json", "agent-review.json",
+              "agent-review.md", "edit-before.json", "edit-after.json",
+              "edit-log.json", "edit-review.json", "confirm-review.json",
+              "confirm-review.md", "failure-recovery.json", "live-byok.json",
+          ]
+          for name in required:
+              assert (root / name).is_file(), name
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert len(manifest["files"]) == len(required)
+          for item in manifest["files"]:
+              data = (root / item["path"]).read_bytes()
+              assert len(data) == item["bytes"], item["path"]
+              assert hashlib.sha256(data).hexdigest() == item["sha256"], item["path"]
+          verification = json.loads(
+              (root / "manifest-verification.json").read_text(encoding="utf-8")
+          )
+          assert verification["all_ok"] is True
+          assert verification["mismatches"] == []
+          tamper = json.loads((root / "tamper.json").read_text(encoding="utf-8"))
+          assert tamper["detected"] is True and tamper["mismatches"] == 1
+          base_a = json.loads((root / "base-a-review.json").read_text(encoding="utf-8"))
+          base_b = json.loads((root / "base-b-review.json").read_text(encoding="utf-8"))
+          assert base_a["gate"]["passed"] is True and base_b["gate"]["passed"] is True
+          assert base_a["digests"]["final_sha256"] != base_b["digests"]["final_sha256"]
+          agent = json.loads((root / "agent-review.json").read_text(encoding="utf-8"))
+          assert agent["plan"]["summary"]["step_count"] == 5
+          assert agent["plan"]["summary"]["tool_calls"] == 3
+          assert "ToolArgumentError" in agent["plan"]["trace"][0]["error"]
+          assert agent["plan"]["trace"][-1]["output"] == agent["original_output"]
+          exchanges = json.loads(
+              (root / "agent-http-exchanges.json").read_text(encoding="utf-8")
+          )
+          assert len(exchanges) == 5 and all(item["request"] for item in exchanges)
+          edit = json.loads((root / "edit-review.json").read_text(encoding="utf-8"))
+          before = json.loads((root / "edit-before.json").read_text(encoding="utf-8"))
+          assert edit["plan"] == before["plan"]
+          assert edit["original_output"] == before["original_output"]
+          assert len(edit["edit_log"]) == 1
+          assert edit["edit_log"][0]["before"]["summary"] == before["payload"]["summary"]
+          confirm = json.loads((root / "confirm-review.json").read_text(encoding="utf-8"))
+          assert confirm["status"] == "confirmed"
+          live = json.loads((root / "live-byok.json").read_text(encoding="utf-8"))
+          assert all(live.values())
+          print("test evidence ok", len(required), "files")
+          PY
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence-${{ matrix.python-version }}
+          path: evidence/test-evidence
+          if-no-files-found: error
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4

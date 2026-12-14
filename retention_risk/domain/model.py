@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import time
 import urllib.error
 import urllib.request
@@ -49,18 +48,12 @@ class ModelConfig:
     model: str
     timeout: float = 60.0
 
-    @classmethod
-    def from_env(cls) -> ModelConfig:
-        base_url = os.environ.get("RETENTION_RISK_MODEL_BASE_URL", "").strip()
-        api_key = os.environ.get("RETENTION_RISK_MODEL_API_KEY", "").strip()
-        model = os.environ.get("RETENTION_RISK_MODEL_NAME", "").strip()
-        if not base_url or not api_key or not model:
-            raise ModelConfigError(
-                "RETENTION_RISK_MODEL_BASE_URL / RETENTION_RISK_MODEL_API_KEY / "
-                "RETENTION_RISK_MODEL_NAME must be set"
-            )
-        timeout = float(os.environ.get("RETENTION_RISK_MODEL_TIMEOUT", "60") or 60)
-        return cls(base_url=base_url, api_key=api_key, model=model, timeout=timeout)
+
+def resolve_config() -> ModelConfig:
+    """Resolve the effective per-field configuration on every call."""
+    from retention_risk.domain.ai_settings import effective_config
+
+    return effective_config()
 
 
 class HttpTransport:
@@ -75,13 +68,13 @@ class HttpTransport:
             {"model": self.config.model, "messages": messages, "temperature": 0.2},
             ensure_ascii=False,
         ).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if self.config.api_key.strip():
+            headers["Authorization"] = f"Bearer {self.config.api_key.strip()}"
         request = urllib.request.Request(
             self.config.base_url.rstrip("/") + "/chat/completions",
             data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.config.api_key}",
-            },
+            headers=headers,
             method="POST",
         )
         self.requests_made += 1
@@ -100,9 +93,9 @@ class HttpTransport:
             raise ModelOutputError("model response is not JSON") from exc
 
 
-def probe_model() -> dict[str, Any]:
+def probe_model(config: ModelConfig | None = None) -> dict[str, Any]:
     """Single tiny call used by BYOK settings to verify connectivity."""
-    config = ModelConfig.from_env()
+    config = config or resolve_config()
     transport = HttpTransport(config)
     started = time.monotonic()
     response = transport.post([{"role": "user", "content": "ping"}])

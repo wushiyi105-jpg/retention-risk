@@ -35,6 +35,8 @@ python -m retention_risk confirm --review-id RR-XXXXXXXXXXXX
 uvicorn retention_risk.iface.web:app --reload
 ```
 
+模型配置支持逐字段外部环境优先：`LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_TIMEOUT_SECONDS`，也兼容旧的 `RETENTION_RISK_MODEL_*`。设置页保存 SQLite 时不写入进程环境；清除应用 Key 不会删除外部显式 Key。
+
 ## 接口
 
 CLI 13 命令：`intake` / `run` / `agent` / `show` / `export` / `revise` / `confirm` / `history` / `doctor`，以及 `settings show|set|clear|probe`；退出码 2 输入、3 模型、4 门禁、5 状态冲突。

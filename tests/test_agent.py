@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 
 from retention_risk.domain.ai_settings import (
     apply_env,
+    clear_key,
+    effective_config,
     save_settings,
     seal,
     settings_view,
@@ -147,13 +149,18 @@ def test_confirm_replays_tools_and_rejects_tamper(model_state, model_server, tmp
         confirm_plan(result["review_id"], store=PlanStore(db))
 
 
-def test_byok_seal_save_and_apply_env(tmp_path, monkeypatch):
+def test_byok_seal_save_and_effective_config(tmp_path, monkeypatch):
     monkeypatch.setenv("RETENTION_RISK_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.setenv("RETENTION_RISK_SETTINGS_SECRET", "unit-test-secret")
     for key in (
+        "LLM_BASE_URL",
+        "LLM_MODEL",
+        "LLM_API_KEY",
+        "LLM_TIMEOUT_SECONDS",
         "RETENTION_RISK_MODEL_BASE_URL",
         "RETENTION_RISK_MODEL_API_KEY",
         "RETENTION_RISK_MODEL_NAME",
+        "RETENTION_RISK_MODEL_TIMEOUT",
     ):
         monkeypatch.setenv(key, "")
     token = seal("sk-unit-12345678")
@@ -166,7 +173,22 @@ def test_byok_seal_save_and_apply_env(tmp_path, monkeypatch):
     apply_env()
     import os
 
-    assert os.environ["LLM_API_KEY"] == "sk-unit-12345678"
+    assert not os.environ.get("LLM_API_KEY")
+    config = effective_config()
+    assert config.api_key == "sk-unit-12345678"
+    assert settings_view()["fields"]["api_key"]["source"] == "database"
+
+    monkeypatch.setenv("LLM_BASE_URL", "https://external.example/v1")
+    monkeypatch.setenv("LLM_MODEL", "external-model")
+    monkeypatch.setenv("LLM_API_KEY", "sk-external-9999")
+    external = effective_config()
+    assert external.base_url == "https://external.example/v1"
+    assert external.model == "external-model"
+    assert external.api_key == "sk-external-9999"
+
+    clear_view = clear_key()
+    assert clear_view["fields"]["api_key"]["source"].startswith("environment")
+    assert effective_config().api_key == "sk-external-9999"
 
 
 def test_seven_pages_and_static(tmp_path, monkeypatch):

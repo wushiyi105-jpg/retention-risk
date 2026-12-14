@@ -43,6 +43,40 @@
       <div class="kpi">总分<strong>{{ row.facts.total_score }}</strong></div>
     </div>
 
+    <h2>版本与来源</h2>
+    <p>
+      阶段 <strong>{{ row.stage or row.marks.stage or 'base' }}</strong>；
+      人工编辑 <strong>{{ '是' if (row.edited or row.marks.edited) else '否' }}</strong>；
+      版本 <strong>v{{ row.version }}</strong>。
+    </p>
+    <table>
+      <thead><tr><th>对象</th><th>SHA256</th></tr></thead>
+      <tbody>
+        <tr><td>输入 case</td><td><code>{{ row.digests.input_sha256 }}</code></td></tr>
+        <tr><td>原模型稿</td><td><code>{{ row.digests.original_output_sha256 }}</code></td></tr>
+        <tr><td>模型稿</td><td><code>{{ row.digests.model_output_sha256 }}</code></td></tr>
+        <tr><td>当前终稿</td><td><code>{{ row.digests.output_sha256 }}</code></td></tr>
+        <tr><td>计划</td><td><code>{{ row.digests.plan_sha256 or '—' }}</code></td></tr>
+        <tr><td>Markdown</td><td><code>{{ row.digests.markdown_sha256 }}</code></td></tr>
+      </tbody>
+    </table>
+    {% if row.edit_log %}
+    <h2>人工编辑记录</h2>
+    <table>
+      <thead><tr><th>时间</th><th>字段</th><th>前稿 SHA</th><th>后稿 SHA</th></tr></thead>
+      <tbody>
+      {% for item in row.edit_log %}
+        <tr>
+          <td>{{ item.at }}</td>
+          <td>{{ item.fields | join('/') }}</td>
+          <td><code>{{ item.before_sha256[:16] }}</code></td>
+          <td><code>{{ item.after_sha256[:16] }}</code></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
     <h2>员工与风险等级</h2>
     <p>
       {{ row.facts.employee.employee_id }} / {{ row.facts.employee.role }} /

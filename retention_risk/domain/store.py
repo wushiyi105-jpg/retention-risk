@@ -1,4 +1,4 @@
-"""SQLite store for retention-risk plans."""
+"""SQLite store for retention-risk plans and their complete provenance."""
 from __future__ import annotations
 
 import json
@@ -25,9 +25,34 @@ CREATE TABLE IF NOT EXISTS plans (
     markdown TEXT NOT NULL,
     proof TEXT NOT NULL,
     edits TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    case_json TEXT NOT NULL DEFAULT '{}',
+    draft TEXT NOT NULL DEFAULT '{}',
+    original_output TEXT NOT NULL DEFAULT '{}',
+    model_output TEXT NOT NULL DEFAULT '{}',
+    gate TEXT NOT NULL DEFAULT '{}',
+    plan TEXT NOT NULL DEFAULT 'null',
+    digests TEXT NOT NULL DEFAULT '{}',
+    stage TEXT NOT NULL DEFAULT 'base',
+    edited INTEGER NOT NULL DEFAULT 0,
+    edit_log TEXT NOT NULL DEFAULT '[]',
+    model_meta TEXT NOT NULL DEFAULT '{}'
 )
 """
+
+_EXTRA_COLUMNS = {
+    "case_json": "TEXT NOT NULL DEFAULT '{}'",
+    "draft": "TEXT NOT NULL DEFAULT '{}'",
+    "original_output": "TEXT NOT NULL DEFAULT '{}'",
+    "model_output": "TEXT NOT NULL DEFAULT '{}'",
+    "gate": "TEXT NOT NULL DEFAULT '{}'",
+    "plan": "TEXT NOT NULL DEFAULT 'null'",
+    "digests": "TEXT NOT NULL DEFAULT '{}'",
+    "stage": "TEXT NOT NULL DEFAULT 'base'",
+    "edited": "INTEGER NOT NULL DEFAULT 0",
+    "edit_log": "TEXT NOT NULL DEFAULT '[]'",
+    "model_meta": "TEXT NOT NULL DEFAULT '{}'",
+}
 
 
 def db_path() -> Path:
@@ -47,15 +72,26 @@ class PlanStore:
         self._conn = sqlite3.connect(self.path)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute(SCHEMA)
+        self._migrate()
         self._conn.commit()
+
+    def _migrate(self) -> None:
+        columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(plans)").fetchall()
+        }
+        for name, definition in _EXTRA_COLUMNS.items():
+            if name not in columns:
+                self._conn.execute(f"ALTER TABLE plans ADD COLUMN {name} {definition}")
 
     def save(self, record: dict[str, Any]) -> None:
         self._conn.execute(
             """
             INSERT INTO plans (review_id, case_id, title, sources, input_sha256, version,
                                status, topic_count, blocking, payload, facts, marks, markdown,
-                               proof, edits, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               proof, edits, updated_at, case_json, draft, original_output,
+                               model_output, gate, plan, digests, stage, edited, edit_log,
+                               model_meta)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(review_id) DO UPDATE SET
                 version=excluded.version,
                 status=excluded.status,
@@ -67,7 +103,18 @@ class PlanStore:
                 markdown=excluded.markdown,
                 proof=excluded.proof,
                 edits=excluded.edits,
-                updated_at=excluded.updated_at
+                updated_at=excluded.updated_at,
+                case_json=excluded.case_json,
+                draft=excluded.draft,
+                original_output=excluded.original_output,
+                model_output=excluded.model_output,
+                gate=excluded.gate,
+                plan=excluded.plan,
+                digests=excluded.digests,
+                stage=excluded.stage,
+                edited=excluded.edited,
+                edit_log=excluded.edit_log,
+                model_meta=excluded.model_meta
             """,
             (
                 record["review_id"],
@@ -86,6 +133,17 @@ class PlanStore:
                 record["proof"],
                 json.dumps(record.get("edits", []), ensure_ascii=False),
                 _now(),
+                json.dumps(record.get("case", {}), ensure_ascii=False),
+                json.dumps(record.get("draft", {}), ensure_ascii=False),
+                json.dumps(record.get("original_output", {}), ensure_ascii=False),
+                json.dumps(record.get("model_output", {}), ensure_ascii=False),
+                json.dumps(record.get("gate", {}), ensure_ascii=False),
+                json.dumps(record.get("plan"), ensure_ascii=False),
+                json.dumps(record.get("digests", {}), ensure_ascii=False),
+                record.get("stage", "base"),
+                1 if record.get("edited") else 0,
+                json.dumps(record.get("edit_log", []), ensure_ascii=False),
+                json.dumps(record.get("model_meta", {}), ensure_ascii=False),
             ),
         )
         self._conn.commit()
@@ -112,6 +170,7 @@ class PlanStore:
 
     @staticmethod
     def _row(row: sqlite3.Row) -> dict[str, Any]:
+        plan = json.loads(row["plan"])
         return {
             "review_id": row["review_id"],
             "case_id": row["case_id"],
@@ -129,4 +188,15 @@ class PlanStore:
             "proof": row["proof"],
             "edits": json.loads(row["edits"]),
             "updated_at": row["updated_at"],
+            "case": json.loads(row["case_json"]),
+            "draft": json.loads(row["draft"]),
+            "original_output": json.loads(row["original_output"]),
+            "model_output": json.loads(row["model_output"]),
+            "gate": json.loads(row["gate"]),
+            "plan": plan,
+            "digests": json.loads(row["digests"]),
+            "stage": row["stage"],
+            "edited": bool(row["edited"]),
+            "edit_log": json.loads(row["edit_log"]),
+            "model_meta": json.loads(row["model_meta"]),
         }

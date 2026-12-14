@@ -11,23 +11,31 @@ from tests.conftest import ModelState
 from tests.fixture_model import valid_output
 
 
-def test_config_requires_env(monkeypatch) -> None:
+def test_config_requires_env(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("RETENTION_RISK_DB", str(tmp_path / "config.sqlite3"))
     for key in (
+        "LLM_BASE_URL",
+        "LLM_MODEL",
+        "LLM_API_KEY",
+        "LLM_TIMEOUT_SECONDS",
         "RETENTION_RISK_MODEL_BASE_URL",
         "RETENTION_RISK_MODEL_API_KEY",
         "RETENTION_RISK_MODEL_NAME",
     ):
         monkeypatch.delenv(key, raising=False)
     with pytest.raises(model.ModelConfigError):
-        model.ModelConfig.from_env()
+        model.resolve_config()
 
 
-def test_config_reads_timeout(monkeypatch) -> None:
+def test_config_reads_timeout(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("RETENTION_RISK_DB", str(tmp_path / "config.sqlite3"))
+    for key in ("LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY", "LLM_TIMEOUT_SECONDS"):
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("RETENTION_RISK_MODEL_BASE_URL", "http://127.0.0.1:1/v1")
     monkeypatch.setenv("RETENTION_RISK_MODEL_API_KEY", "k")
     monkeypatch.setenv("RETENTION_RISK_MODEL_NAME", "m")
     monkeypatch.setenv("RETENTION_RISK_MODEL_TIMEOUT", "7")
-    config = model.ModelConfig.from_env()
+    config = model.resolve_config()
     assert config.timeout == 7.0
     assert config.model == "m"
 
@@ -84,7 +92,7 @@ def test_parse_envelope_errors() -> None:
 def test_generate_success(model_env, model_state: ModelState, sample_case: dict) -> None:
     facts = build_facts(sample_case)
     model_state.content = json.dumps(valid_output(facts), ensure_ascii=False)
-    output, requests = model.generate(model.ModelConfig.from_env(), facts)
+    output, requests = model.generate(model.resolve_config(), facts)
     assert requests == 1
     assert model_state.requests == 1
     assert len(output["topics"]) == 5
@@ -93,13 +101,13 @@ def test_generate_success(model_env, model_state: ModelState, sample_case: dict)
 def test_generate_http_error(model_env, model_state: ModelState, sample_case: dict) -> None:
     model_state.status = 500
     with pytest.raises(model.ModelHTTPError):
-        model.generate(model.ModelConfig.from_env(), build_facts(sample_case))
+        model.generate(model.resolve_config(), build_facts(sample_case))
 
 
 def test_generate_timeout(model_env, model_state: ModelState, sample_case: dict) -> None:
     model_state.delay = 0.6
     monkeypatch_config = model.ModelConfig(
-        base_url=model.ModelConfig.from_env().base_url,
+        base_url=model.resolve_config().base_url,
         api_key="k",
         model="m",
         timeout=0.05,
@@ -111,4 +119,4 @@ def test_generate_timeout(model_env, model_state: ModelState, sample_case: dict)
 def test_generate_bad_body(model_env, model_state: ModelState, sample_case: dict) -> None:
     model_state.raw = "<html>oops</html>"
     with pytest.raises(model.ModelOutputError):
-        model.generate(model.ModelConfig.from_env(), build_facts(sample_case))
+        model.generate(model.resolve_config(), build_facts(sample_case))
