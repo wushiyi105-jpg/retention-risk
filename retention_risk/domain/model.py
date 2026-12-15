@@ -283,10 +283,14 @@ def parse_decision_text(text: str) -> dict[str, Any]:
                 except json.JSONDecodeError as exc:
                     raise ModelOutputError("model content has trailing invalid JSON") from exc
                 if second != parsed:
-                    raise ModelOutputError("model content has multiple different JSON objects")
+                    raise ModelOutputError(
+                        "model content has multiple different JSON objects"
+                    ) from first
             for extra in _iter_json_objects(body):
                 if extra != parsed:
-                    raise ModelOutputError("model content has multiple different JSON objects")
+                    raise ModelOutputError(
+                        "model content has multiple different JSON objects"
+                    ) from first
     if not isinstance(parsed, dict):
         raise ModelOutputError("model content must be a JSON object")
     return parsed
