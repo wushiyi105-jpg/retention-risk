@@ -6,7 +6,7 @@
 | 可独立领取任务并执行返回 | 15 | CLI `agent`、`POST /agent/reports`、模型助手页一键运行并返回 review_id | 15 |
 | 多页 UI | 15 | 七页 + 9 张截图，含 390 宽移动端 | 15 |
 | BYOK | 10 | SQLite 单行、nonce 封印、末四位掩码、Web/CLI 共用、单次探活 | 10 |
-| 可靠性设计 | 15 | 20 门禁、tool-or-final、5 步上限、3 个工具留痕、确认重放、防篡改 409 | 15 |
+| 可靠性设计 | 15 | 20 门禁、tool-or-final、16 步上限、门禁失败带反馈重试、3 个工具留痕、确认重放、防篡改 409 | 15 |
 | 文档 | 10 | README、AI_CAPABILITIES、PAGES、SELF_CHECK、CHANGELOG、BUILD_STATUS | 9 |
 | 工程与测试 | 10 | 双版本 CI、ruff、单次与 agent 两份合成证据 | 9 |
 | 差异化 | 5 | 议题与分档由程序定，模型只写沟通与核实；未授权来源先阻断 | 5 |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2 - 2026-12-16
+
+- L3：agent 初始上下文改为只给程序硬事实与议题目标（topic_id、signal_ids、分值与等级），不再预载信号明细、问题码明细、背景记录与来源清单；模型必须用只读工具取证，写议题前读取 `signal_detail`，写 checks/risks 前读取 `problem_detail`。
+- L3：工具清单增加 `args_schema`；工具版本 1.0→1.1，步数上限 5→16；终稿门禁失败、决策结构不合法或未先取证时带具体反馈重试，被拒尝试不写入最终 trace；步号按已接受轨迹连续编号。
+- L3：决策与终稿 JSON 解析容忍尾部说明文字或重复代码围栏，拒绝同一消息里两个不同 JSON 对象。
+- L3：CLI/Web 在输入与事实校验通过后才打开 SQLite，T3 缺字段不留下空 DB；CLI 草稿与导出显式 `newline="\n"`，避免 Windows CRLF 破坏 Markdown 哈希。
+- 新增回归：最小 agent 上下文、工具 args_schema、门禁失败与结构拒绝带反馈重试、稳健 JSON 解析、无效 facts 不建库。
+
 ## 0.4.1 - 2026-12-15
 
 - RR-R1：持久化完整 case、draft、原模型稿、模型稿、门禁、计划和调用元数据；确认时从原始 case 重建 facts/门禁/标识并重渲染 Markdown。

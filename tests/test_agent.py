@@ -6,6 +6,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from typer.testing import CliRunner
 
 from retention_risk.domain.ai_settings import (
     apply_env,
@@ -23,6 +24,7 @@ from retention_risk.domain.plan import PlanError
 from retention_risk.domain.plan import run_agent_plan as plan_steps
 from retention_risk.domain.store import PlanStore
 from retention_risk.domain.tools import ToolArgumentError, ToolRegistry
+from retention_risk.iface.cli import app as cli_app
 from retention_risk.iface.web import app
 from tests.conftest import SAMPLE_PATH
 from tests.fixture_model import valid_output
@@ -213,3 +215,105 @@ def test_agent_endpoint_maps_model_errors(tmp_path, monkeypatch):
     response = client.post("/agent/reports", json=_case())
     assert response.status_code in (409, 503)
     assert "detail" in response.json()
+
+
+def test_tools_describe_carries_args_schema():
+    case = _case()
+    reg = ToolRegistry(build_facts(case), _refs(case))
+    tools = {item["name"]: item for item in reg.describe()}
+    assert tools["signal_detail"]["args_schema"] == {"signal_id": "S01"}
+    assert tools["topic_detail"]["args_schema"] == {"topic_id": "ATTENDANCE"}
+    assert tools["retention_overview"]["args_schema"] == {}
+
+
+def test_gate_failure_retries_with_feedback_and_renumbers_steps():
+    case = _case()
+    facts = build_facts(case)
+    good = valid_output(facts)
+    broken = {**good, "summary": "太短"}
+    steps = [
+        {"action": "tool", "tool": "retention_overview", "args": {}, "reason": "先看总览"},
+        {"action": "tool", "tool": "problem_detail", "args": {}, "reason": "看问题码"},
+        {"action": "final", "output": broken, "reason": "先给一版"},
+        {"action": "final", "output": good, "reason": "按反馈修正"},
+    ]
+    seen = {"n": 0, "feedback": []}
+
+    def decide(state, trace):
+        seen["feedback"].append(state.get("feedback", ""))
+        step = steps[seen["n"]]
+        seen["n"] += 1
+        return step
+
+    output, trace = plan_steps(facts, _refs(case), decide)
+    assert output == good
+    assert [item["step"] for item in trace] == [1, 2, 3]
+    assert [item["action"] for item in trace] == ["tool", "tool", "final"]
+    assert seen["feedback"][0] == ""
+    assert "门禁未通过" in seen["feedback"][3]
+
+
+def test_final_before_tools_is_rejected_with_feedback():
+    case = _case()
+    facts = build_facts(case)
+    output = valid_output(facts)
+    steps = [
+        {"action": "final", "output": output, "reason": "抢先给答案"},
+        {"action": "tool", "tool": "retention_overview", "args": {}, "reason": "总览"},
+        {
+            "action": "tool",
+            "tool": "topic_detail",
+            "args": {"topic_id": "CAREER"},
+            "reason": "看议题",
+        },
+        {"action": "final", "output": output, "reason": "成稿"},
+    ]
+    seen = {"n": 0, "feedback": []}
+
+    def decide(state, trace):
+        seen["feedback"].append(state.get("feedback", ""))
+        step = steps[seen["n"]]
+        seen["n"] += 1
+        return step
+
+    checked, trace = plan_steps(facts, _refs(case), decide)
+    assert checked == output
+    assert [item["step"] for item in trace] == [1, 2, 3]
+    assert trace[-1]["action"] == "final"
+    assert "还没有成功调用任何只读工具" in seen["feedback"][1]
+
+
+def test_invalid_decision_is_rejected_with_feedback():
+    case = _case()
+    facts = build_facts(case)
+    output = valid_output(facts)
+    steps = [
+        {"action": "invalid", "reason": "上一轮 JSON 无法解析：bad"},
+        {"action": "tool", "tool": "retention_overview", "args": {}, "reason": "总览"},
+        {"action": "tool", "tool": "problem_detail", "args": {}, "reason": "看问题"},
+        {"action": "final", "output": output, "reason": "成稿"},
+    ]
+    seen = {"n": 0, "feedback": []}
+
+    def decide(state, trace):
+        seen["feedback"].append(state.get("feedback", ""))
+        step = steps[seen["n"]]
+        seen["n"] += 1
+        return step
+
+    checked, trace = plan_steps(facts, _refs(case), decide)
+    assert checked == output
+    assert [item["step"] for item in trace] == [1, 2, 3]
+    assert "上一轮 JSON 无法解析" in seen["feedback"][1]
+
+
+def test_cli_agent_invalid_facts_leaves_no_db(tmp_path):
+    case = _case()
+    del case["facts"]["employee"]
+    bad = tmp_path / "t3.json"
+    bad.write_text(json.dumps(case, ensure_ascii=False), encoding="utf-8")
+    db = tmp_path / "t3.sqlite3"
+    result = CliRunner().invoke(cli_app, ["agent", "--input", str(bad), "--db", str(db)])
+    assert result.exit_code == 2
+    assert not db.exists()
+    assert "facts.employee" in result.output

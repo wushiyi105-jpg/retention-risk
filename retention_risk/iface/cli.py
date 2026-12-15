@@ -54,7 +54,9 @@ def intake(
     except (CaseValidationError, json.JSONDecodeError, OSError) as exc:
         _fail(f"输入无效：{exc}", 2)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(draft, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    out.write_text(
+        json.dumps(draft, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     console.print(f"[green]已写出草稿：{out}[/green]")
     console.print("状态：model_pending（尚未调用模型）")
 
@@ -65,10 +67,9 @@ def run(
     db: Annotated[Path | None, typer.Option("--db", dir_okay=False)] = None,
 ) -> None:
     """Call the runtime model, gate the output and persist the plan."""
-    store = PlanStore(db)
     try:
         case = load_case(input_path)
-        record, gate = run_plan(case, store=store)
+        record, gate = run_plan(case, store=db)
     except (CaseValidationError, FactsError) as exc:
         _fail(f"输入无效：{exc}", 2)
     except ModelConfigError as exc:
@@ -91,10 +92,9 @@ def agent(
     db: Annotated[Path | None, typer.Option("--db", dir_okay=False)] = None,
 ) -> None:
     """Model reads evidence through tools, then writes the plan."""
-    store = PlanStore(db)
     try:
         case = load_case(input_path)
-        record = run_agent_plan(case, store=store)
+        record = run_agent_plan(case, store=db)
     except (CaseValidationError, FactsError) as exc:
         _fail(f"输入无效：{exc}", 2)
     except ModelConfigError as exc:
@@ -167,7 +167,7 @@ def export(
     if row is None:
         _fail(f"未找到复核计划：{review_id}", 5)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(row["markdown"], encoding="utf-8")
+    out.write_text(row["markdown"], encoding="utf-8", newline="\n")
     console.print(f"[green]已导出：{out}[/green]")
 
 

@@ -15,8 +15,11 @@ from retention_risk.domain.gate import check_output
 from retention_risk.domain.model import (
     HttpTransport,
     ModelConfig,
-    build_messages,
+    ModelOutputError,
+    build_agent_messages,
     generate,
+    parse_decision_text,
+    parse_envelope,
     parse_output,
     resolve_config,
 )
@@ -357,33 +360,25 @@ def _write_evidence(record: dict[str, Any], gate: dict[str, Any], requests: int)
 
 
 def _extract_decision(envelope: dict[str, Any]) -> dict[str, Any]:
-    choices = envelope.get("choices")
-    if not isinstance(choices, list) or not choices:
-        raise PlanError("model response has no choices")
-    content = choices[0].get("message", {}).get("content", "")
-    if not isinstance(content, str) or not content.strip():
-        raise PlanError("model response content is empty")
-    text = content.strip()
-    if text.startswith("```"):
-        text = text.strip("`")
-        if text.startswith("json"):
-            text = text[4:]
-    try:
-        return json.loads(text.strip())
-    except json.JSONDecodeError as exc:
-        raise PlanError(f"model decision is not JSON: {exc}") from exc
+    content = parse_envelope(envelope)
+    return parse_decision_text(content)
+
+
+def _resolve_store(store: Any) -> PlanStore:
+    if isinstance(store, PlanStore):
+        return store
+    return PlanStore(store)
 
 
 def run_agent_plan(
     case: dict[str, Any],
     decide: Any = None,
     transport: Any = None,
-    store: PlanStore | None = None,
+    store: PlanStore | Path | str | None = None,
     config: ModelConfig | None = None,
 ) -> dict[str, Any]:
     """Runtime model reads authorized signals via tools, then submits the plan."""
     validate_case(case)
-    store = store or PlanStore()
     facts = build_facts(case)
     source_refs = [
         {"name": item["name"].strip(), "version": item["version"].strip()}
@@ -398,19 +393,32 @@ def run_agent_plan(
         def default_decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
             tools = json.dumps(state["tools"], ensure_ascii=False)
             history = json.dumps(trace, ensure_ascii=False, default=str)
+            feedback = str(state.get("feedback", "")).strip()
+            feedback_line = f"上一轮反馈：{feedback}\n" if feedback else ""
             instruction = (
-                "你可以调用只读工具读取员工授权信号、维度、议题与问题证据，然后一次性给出最终留任沟通复核计划。"
-                "每步只输出一个 JSON 对象：\n"
+                "这是 agent 取证模式。初始上下文只有程序硬事实和议题目标，不含信号明细、"
+                "问题码明细、背景记录和来源清单，必须自己调用只读工具取证。\n"
+                "写议题前先调用 signal_detail 读取该议题每条信号的标签、数值、分档与授权；"
+                "写 checks 与 risks 前调用 problem_detail 查看阻断与提醒；"
+                "需要背景记录或来源时调用 source_lookup。\n"
+                "每步只输出一个 JSON 对象，不得把多个 tool 决策拼在一条消息里：\n"
                 '调用工具时：{"action":"tool","tool":"工具名","args":{...},"reason":"为什么查"}\n'
-                '给出终稿时：{"action":"final","output":{summary,topics,checks,risks},"reason":"结论"}\n'
+                '给出终稿时：{"action":"final","output":{"summary":"...","topics":[...],'
+                '"checks":[...],"risks":[...]},"reason":"结论"}\n'
                 f"可用工具：{tools}\n已执行步骤：{history}\n"
+                f"{feedback_line}"
                 f"当前是第 {state['step']} 步，最多 {TOOL_STEP_LIMIT} 步。"
-                "至少先调用两个不同工具读取证据，再给终稿；终稿必须通过全部确定性门禁。"
+                "至少成功调用两个不同工具后才能给终稿；终稿必须通过全部 20 项确定性门禁。"
             )
             envelope = transport.post(
-                build_messages(facts) + [{"role": "user", "content": instruction}]
+                build_agent_messages(facts) + [{"role": "user", "content": instruction}]
             )
-            return _extract_decision(envelope)
+            try:
+                return _extract_decision(envelope)
+            except ModelOutputError as exc:
+                # Route malformed JSON through the normal rejection loop so the
+                # next step can repair the decision without aborting the run.
+                return {"action": "invalid", "reason": f"上一轮 JSON 无法解析：{exc}"}
 
         decide = default_decide
 
@@ -444,7 +452,7 @@ def run_agent_plan(
         model_meta=model_meta,
     )
     record["requests"] = plan["http_requests"]
-    store.save(record)
+    _resolve_store(store).save(record)
     if not gate["passed"]:
         raise GateFailure(gate, record)
     _write_evidence(record, gate, plan["http_requests"])
@@ -454,10 +462,9 @@ def run_agent_plan(
 def run_plan(
     case: dict[str, Any],
     config: ModelConfig | None = None,
-    store: PlanStore | None = None,
+    store: PlanStore | Path | str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     validate_case(case)
-    store = store or PlanStore()
     facts = build_facts(case)
     config = config or resolve_config()
     output, requests = generate(config, facts)
@@ -476,7 +483,7 @@ def run_plan(
         model_meta=model_meta,
     )
     record["requests"] = requests
-    store.save(record)
+    _resolve_store(store).save(record)
     if not gate["passed"]:
         raise GateFailure(gate, record)
     _write_evidence(record, gate, requests)

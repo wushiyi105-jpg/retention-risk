@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "retention_risk"
-version = "0.4.1"
+version = "0.4.2"
 description = "离职预警：风险预警，非招聘"
 readme = "README.md"
 requires-python = ">=3.10"

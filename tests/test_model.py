@@ -49,6 +49,41 @@ def test_build_messages_carries_facts(sample_case: dict) -> None:
     assert "output_schema" in messages[1]["content"]
 
 
+def test_agent_messages_withhold_signal_details(sample_case: dict) -> None:
+    facts = build_facts(sample_case)
+    messages = model.build_agent_messages(facts)
+    assert messages[0]["role"] == "system"
+    user = messages[1]["content"]
+    assert "topic_ids" in user
+    assert "ATTENDANCE" in user
+    assert "output_schema" in user
+    assert "近 3 月迟到次数" not in user
+    assert "考勤系统导出" not in user
+    assert "希望明确晋升标准" not in user
+    assert "B-ORIGIN" not in user
+
+
+def test_parse_decision_text_tolerates_trailing_fence() -> None:
+    step = {"action": "tool", "tool": "retention_overview", "args": {}, "reason": "总览"}
+    body = json.dumps(step, ensure_ascii=False)
+    text = body + "\n\n```json\n" + body + "\n```"
+    assert model.parse_decision_text(text)["tool"] == "retention_overview"
+
+
+def test_parse_decision_text_tolerates_trailing_prose() -> None:
+    step = {"action": "tool", "tool": "problem_detail", "args": {}, "reason": "看问题"}
+    text = json.dumps(step, ensure_ascii=False) + " 下一步再看议题"
+    assert model.parse_decision_text(text)["tool"] == "problem_detail"
+
+
+def test_parse_decision_text_rejects_two_different_objects() -> None:
+    first = {"action": "tool", "tool": "retention_overview", "args": {}, "reason": "总览"}
+    second = {"action": "tool", "tool": "problem_detail", "args": {}, "reason": "看问题"}
+    text = json.dumps(first, ensure_ascii=False) + json.dumps(second, ensure_ascii=False)
+    with pytest.raises(model.ModelOutputError):
+        model.parse_decision_text(text)
+
+
 def test_parse_output_ok(sample_case: dict) -> None:
     facts = build_facts(sample_case)
     raw = json.dumps(valid_output(facts), ensure_ascii=False)
