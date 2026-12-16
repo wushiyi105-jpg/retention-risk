@@ -18,7 +18,10 @@ def test_mixed_authorization_counts_match_table_and_stance(sample_case: dict) ->
         "结论档位：先补授权再沟通" in markdown
     )
     assert "## 1. 员工与输入信号概览" in markdown
-    assert "| S02 | 绩效与产出 | 目标完成率环比下降 | 12 个百分点 | 2026-09-30 | 明显 | 待补 |" in markdown
+    assert (
+        "| S02 | 绩效与产出 | 目标完成率环比下降 | 12 个百分点 | 2026-09-30 | 明显 | 待补 |"
+        in markdown
+    )
     assert "输入信号 6 条（已授权 5 条 / 待补授权 1 条）；风险等级 中" in markdown
     assert "授权信号 6 条" not in markdown
     assert "员工与授权信号概览" not in markdown
