@@ -200,6 +200,9 @@ def test_seven_pages_and_static(tmp_path, monkeypatch):
         response = client.get(path)
         assert response.status_code == 200, path
     assert client.get("/static/app.css").status_code == 200
+    agent_page = client.get("/agent").text
+    assert "模型最多 16 步" in agent_page
+    assert "最多 5 步" not in agent_page
     assert client.get("/healthz").json()["status"] == "ok"
 
 

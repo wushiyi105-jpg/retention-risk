@@ -12,6 +12,8 @@ def test_counts_and_total(sample_case: dict) -> None:
     facts = build_facts(sample_case)
     assert facts["counts"] == {
         "signals": 6,
+        "signals_authorized": 5,
+        "signals_pending": 1,
         "dimensions_with_score": 5,
         "topics": 5,
         "problems": 4,

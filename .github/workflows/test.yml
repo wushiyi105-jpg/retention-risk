@@ -181,3 +181,51 @@ jobs:
         run: |
           echo "python=${{ matrix.python-version }}"
           ls -l evidence
+
+  isolated-install:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install into isolated venv from source
+        run: |
+          python -m venv "$RUNNER_TEMP/isolated-venv"
+          "$RUNNER_TEMP/isolated-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/isolated-venv/bin/python" -m pip install --no-cache-dir .
+      - name: Run installed CLI against synthetic HTTP
+        env:
+          RETENTION_RISK_ISOLATED_EVIDENCE: ${{ github.workspace }}/evidence/isolated-install-evidence.json
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/isolated-venv/bin/python" "$GITHUB_WORKSPACE/scripts/isolated_install_check.py"
+      - name: Verify isolated install evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(
+              Path("evidence/isolated-install-evidence.json").read_text(encoding="utf-8")
+          )
+          assert data["synthetic"] is True
+          assert data["all_checks_passed"] is True
+          assert data["package"]["editable"] is False
+          assert "site-packages" in data["package"]["module_file"]
+          assert data["model"]["http_requests"] == 4
+          assert data["review_id"].startswith("RR-")
+          assert data["artifacts"]["export_markdown"]["crlf"] == 0
+          assert data["artifacts"]["export_markdown"]["bytes"] > 3000
+          assert data["checks"]["db_matches_export"] is True
+          print("isolated install evidence ok", data["review_id"])
+          PY
+      - name: Upload isolated install evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-install-evidence-3.12
+          path: evidence/isolated-install-evidence.json
+          if-no-files-found: error

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 - 2026-12-16
+
+- RR-L3-R1：Markdown 首页与摘要改称“输入信号”，按已授权/待补授权分别计数并与信号表一致；有待补授权时保留阻断提示，不再把全部输入信号误称为授权信号；概览标题改为中性“员工与输入信号概览”。
+- RR-L3-R2：CLI `doctor` 支持在安装环境中从当前工作目录查找样例；CI 新增 `isolated-install` job，在全新 venv 以 `pip install .` 安装后通过正式 CLI 完成 `doctor/intake/agent/show/export/history` 合成 HTTP 闭环并上传证据。
+- 修正 agent 页步数文案 5→16；新增混合授权与全部授权渲染回归测试。
+
 ## 0.4.2 - 2026-12-16
 
 - L3：agent 初始上下文改为只给程序硬事实与议题目标（topic_id、signal_ids、分值与等级），不再预载信号明细、问题码明细、背景记录与来源清单；模型必须用只读工具取证，写议题前读取 `signal_detail`，写 checks/risks 前读取 `problem_detail`。

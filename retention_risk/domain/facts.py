@@ -265,6 +265,8 @@ def build_facts(case: dict[str, Any]) -> dict[str, Any]:
         "stance": _stance(blocking, total),
         "counts": {
             "signals": len(signals),
+            "signals_authorized": sum(1 for item in signals if item["authorized"]),
+            "signals_pending": sum(1 for item in signals if not item["authorized"]),
             "dimensions_with_score": len(topics),
             "topics": len(topics),
             "problems": len(problems),

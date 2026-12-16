@@ -222,7 +222,11 @@ def history() -> None:
 @app.command()
 def doctor() -> None:
     """Report package, sample and gate availability."""
-    sample = Path(__file__).resolve().parents[2] / "examples" / "retention-risk-case.json"
+    candidates = (
+        Path(__file__).resolve().parents[2] / "examples" / "retention-risk-case.json",
+        Path.cwd() / "examples" / "retention-risk-case.json",
+    )
+    sample = next((path for path in candidates if path.exists()), candidates[-1])
     console.print(f"package=retention_risk version={__version__}")
     console.print(f"gates={spec.GATE_CHECKS}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")

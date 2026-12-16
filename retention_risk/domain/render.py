@@ -80,12 +80,13 @@ def render_markdown(
         f"/ 入职 {employee['hire_date']} / 现岗 {employee['months_in_role']} 个月"
     )
     lines.append(
-        f"- 授权信号 {counts['signals']} 条，议题 {counts['topics']} 项，"
-        f"结论档位：{facts['stance']['label']}"
+        f"- 输入信号 {counts['signals']} 条"
+        f"（已授权 {counts['signals_authorized']} 条 / 待补授权 {counts['signals_pending']} 条），"
+        f"议题 {counts['topics']} 项，结论档位：{facts['stance']['label']}"
     )
     lines.append("")
     lines.extend(_provenance(meta))
-    lines.append("## 1. 员工与授权信号概览")
+    lines.append("## 1. 员工与输入信号概览")
     lines.append("")
     lines.extend(_signal_table(facts))
     lines.append("")
@@ -153,7 +154,9 @@ def render_markdown(
     lines.append("程序摘要：")
     lines.append("")
     lines.append(
-        f"信号 {counts['signals']} 条；风险等级 {facts['risk_level']}；"
+        f"输入信号 {counts['signals']} 条"
+        f"（已授权 {counts['signals_authorized']} 条 / 待补授权 {counts['signals_pending']} 条）；"
+        f"风险等级 {facts['risk_level']}；"
         f"总分 {facts['total_score']}；议题 {counts['topics']} 项；"
         f"阻断 {counts['blocking']} 条 / 提醒 {counts['reminders']} 条。"
     )
